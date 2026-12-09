@@ -40,24 +40,6 @@ function ensureOperators(operators){
 	return operators;
 }
 
-function ensureBrackets(brackets) {
-	const openMap = {};
-	const closeMap = {};
-	const signs = [];
-
-	for (let [type, pair] of Object.entries(brackets)) {
-		// Поддержка обоих форматов: ['(', ')'] и { open: '(', close: ')' }
-		const open = Array.isArray(pair) ? pair[0] : pair.open;
-		const close = Array.isArray(pair) ? pair[1] : pair.close;
-
-		openMap[open] = { token: 'open', sign: open, pair: close, type };
-		closeMap[close] = { token: 'close', sign: close, pair: open, type };
-		signs.push(open, close);
-	}
-
-	return { openMap, closeMap, signs };
-}
-
 function handleOperators(operators){
 	
 	let operCollision = {};
@@ -99,7 +81,7 @@ function handleOperators(operators){
 }
 
 
-function prepareLexer(operators, functions, values, names){
+function prepareLexer(operators, functions, values, names, custom ={}, addBracket=true){
 
 	const valuesPattern = values.map(a=>(a[0].source)).join('|');
 
@@ -120,25 +102,43 @@ function prepareLexer(operators, functions, values, names){
 
 	functions = ensureFunctions(functions);
 	
+	if(addBracket){
+		custom['('] = {token:'open', operand:false};
+		custom[')'] = {token:'close', operand:true};
+		custom[','] = {token:'colon', operand:false};
+	}
+	
+	
 	let operSigns = keysToPatterns(Object.keys(operHandle));
 	let functionNames = keysToPatterns(Object.keys(functions));
+	let customSign = keysToPatterns(Object.keys(custom));
+	
+	let signs = keysToPatterns(Object.keys(operHandle).concat(Object.keys(functions), Object.keys(custom)));
 
-	const lexPattern = [valuesPattern, names, ...operSigns, ...functionNames, /\(|\)|,/].map(a=>(a.source || a)).filter(a=>(!!a)).join('|');
+	const lexPattern = [valuesPattern, names, ...signs].map(a=>(a.source || a)).filter(a=>(!!a)).join('|');
 
 	const config = {
-		lexPattern, valuesPattern, isName, values, operHandle, functions
+		lexPattern, valuesPattern, isName, values, operHandle, functions, custom
 	};
 
 	return config;
 }
 
-function doCreateLexer({lexPattern, valuesPattern, isName, values, operHandle, functions}){
+function doCreateLexer({lexPattern, valuesPattern, isName, values, operHandle, functions, custom={}}){
 	return function equationLexer(str){
+		
+		if(str.trim().length === 0){
+			return [];
+		}
 		
 		const reLex = new RegExp(lexPattern + '|\\s+', 'g');
 		const isValue = new RegExp('^(?:'+ valuesPattern + ')$');
 		
 		let tokens = str.match(reLex);
+		
+		if(!tokens){
+			throw new TypeError(`Empty tokens`);
+		}
 		
 		tokens = tokens.filter(a=>(a.trim().length));
 		
@@ -165,59 +165,46 @@ function doCreateLexer({lexPattern, valuesPattern, isName, values, operHandle, f
 				}
 				operand=true;
 			}
-			else if(isName.test(token)){
-				//имя
-				if(token in operHandle){
-					let handle = operHandle[token];
-					if(handle.type === 'simple'){
-						tokens[i] = {...handle.oper};
-						operand = tokens[i].fix === 'postfix';
-					}
-					else{
-						tokens[i] = {token:'operator', sign:token, fix:handle.type, config:handle};
-					}
-				}
-				else if(token in functions){
-					let func = functions[token];
-					tokens[i] = {...func};
-					operand = false;
+			/*else if(token === "("){
+				tokens[i] = {token:"open", sign:token};
+				operand = false;
+			}
+			else if(token === ")"){
+				tokens[i] = {token:"close", sign:token};
+				operand = true;
+			}
+			else if(token === ','){
+				tokens[i] = {token:"colon", sign:token};
+				operand = false;
+			}*/
+			else if(token in custom){
+				//console.log(custom.token);
+				const { operand: isOperand, ...rest } = custom[token];
+				tokens[i] = { ...rest, sign: token };
+				operand = !!isOperand;
+			}
+			else if(token in operHandle){
+				let handle = operHandle[token];
+				if(handle.type === 'simple'){
+					tokens[i] = {...handle.oper};
+					operand = tokens[i].fix === 'postfix';
 				}
 				else{
-					tokens[i] = {token:"variable", name:token};
-					operand = true;
+					tokens[i] = {token:'operator', sign:token, fix:handle.type, config:handle}
 				}
 			}
+			else if(token in functions){
+				let func = functions[token];
+				tokens[i] = {...func};
+				operand = false;
+			}
+			else if(isName.test(token)){
+				//имя
+				tokens[i] = {token:"variable", name:token};
+				operand = true;
+			}
 			else{
-				if(token === "("){
-					tokens[i] = {token:"open", sign:token};
-					operand = false;
-				}
-				else if(token === ")"){
-					tokens[i] = {token:"close", sign:token};
-					operand = true;
-				}
-				else if(token === ','){
-					tokens[i] = {token:"colon", sign:token};
-					operand = false;
-				}
-				else if(token in operHandle){
-					let handle = operHandle[token];
-					if(handle.type === 'simple'){
-						tokens[i] = {...handle.oper};
-						operand = tokens[i].fix === 'postfix';
-					}
-					else{
-						tokens[i] = {token:'operator', sign:token, fix:handle.type, config:handle}
-					}
-				}
-				else if(token in functions){
-					let func = functions[token];
-					tokens[i] = {...func};
-					operand = false;
-				}
-				else{
-					throw new Error(`Unknown token ${token}`);
-				}
+				throw new TypeError(`Unknown token ${token}`);
 			}
 				
 		}
@@ -227,8 +214,8 @@ function doCreateLexer({lexPattern, valuesPattern, isName, values, operHandle, f
 }
 
 
-function createLexer(operators, functions, values, names){
-	const config = prepareLexer(operators, functions, values, names);
+function createLexer(operators, functions, values, names, custom){
+	const config = prepareLexer(operators, functions, values, names, custom);
 	return doCreateLexer(config);
 }
 

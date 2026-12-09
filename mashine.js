@@ -24,6 +24,9 @@ function createMashine(commands, getVariable, valueParsers = {}, getFunction = n
 				}
 				case 'function':{
 					let arity = item.arity;
+					if(arity > stack.length){
+						throw new Error('Stack underflow');
+					}
 					let args = arity > 0 ? stack.splice(-arity, arity) : [];
 					let funname = item.name;
 					let fun = commands[funname] || (getFunction && getFunction(funname, env, item));
@@ -46,6 +49,9 @@ function createMashine(commands, getVariable, valueParsers = {}, getFunction = n
 				}
 				case 'operator':{
 					let arity = item.arity;
+					if(arity > stack.length){
+						throw new Error('Stack underflow');
+					}
 					let args = arity > 0 ? stack.splice(-arity, arity) : [];
 					let funname = item.com;
 					let fun = commands[funname];

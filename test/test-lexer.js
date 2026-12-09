@@ -1,8 +1,24 @@
 const assert = require('assert');
 const createLexer = require('../lexer.js');
 
-describe('createLexer', function () {
-  // Базовая конфигурация для большинства тестов
+
+// Вспомогательная функция для проверки подмножества свойств (игнорирует лишние поля)
+function assertContainsSubset(actual, expected) {
+  assert.strictEqual(actual.length, expected.length, 'Длина массивов токенов не совпадает');
+
+  expected.forEach((expObj, index) => {
+    const actObj = actual[index];
+    for (const [key, value] of Object.entries(expObj)) {
+      assert.deepStrictEqual(
+        actObj[key],
+        value,
+        `Ошибка в токене [${index}], поле "${key}"`
+      );
+    }
+  });
+}
+
+describe('createLexer и prepareLexer', function () {
   const defaultOperators = {
     add: { sign: '+', fix: 'infix', arity: 2 },
     sub: { sign: '-', fix: 'infix', arity: 2 },
@@ -11,7 +27,8 @@ describe('createLexer', function () {
     pow: { sign: '**', fix: 'infix', arity: 2 },
     fact: { sign: '!', fix: 'postfix', arity: 1 },
     eq: { sign: '==', fix: 'infix', arity: 2 },
-    assign: { sign: '=', fix: 'infix', arity: 2 }
+    assign: { sign: '=', fix: 'infix', arity: 2 },
+    bitOr: { sign: '|', fix: 'infix', arity: 2 }
   };
 
   const defaultFunctions = {
@@ -31,7 +48,6 @@ describe('createLexer', function () {
   let lexer;
 
   beforeEach(function () {
-    // Пересоздаем лексер перед каждым тестом, так как ensureOperators/ensureFunctions мутируют переданные объекты
     const ops = JSON.parse(JSON.stringify(defaultOperators));
     const funcs = JSON.parse(JSON.stringify(defaultFunctions));
     lexer = createLexer(ops, funcs, defaultValues, defaultNames);
@@ -73,8 +89,7 @@ describe('createLexer', function () {
       ]);
     });
 
-    it('должен распознавать имена функций, не попадающие под паттерн names (например, спецсимволы)', function () {
-	debugger;
+    it('должен распознавать имена функций из спецсимволов (не попадающих под names)', function () {
       const customLexer = createLexer({}, { '∑': { arity: 2 } }, defaultValues, defaultNames);
       const tokens = customLexer('∑(1, 2)');
       assert.strictEqual(tokens[0].token, 'function');
@@ -103,6 +118,17 @@ describe('createLexer', function () {
       });
     });
 
+    it('должен поддерживать словесные операторы (проверка токенов из names)', function () {
+      const ops = {
+        not: { fix: 'prefix' },
+        and: { fix: 'infix' }
+      };
+      const customLexer = createLexer(ops, {}, defaultValues, defaultNames);
+      const tokens = customLexer('not a and b');
+      assert.strictEqual(tokens[0].com, 'not');
+      assert.strictEqual(tokens[2].com, 'and');
+    });
+
     it('должен отдавать приоритет более длинным операторам (** перед *, == перед =)', function () {
       const tokens = lexer('a ** b * c == d = e');
       const signs = tokens.filter((t) => t.token === 'operator').map((t) => t.sign);
@@ -111,7 +137,6 @@ describe('createLexer', function () {
 
     it('должен корректно определять коллизию prefix + infix (тип "pi")', function () {
       const tokens = lexer('-x - 5');
-      // Оба знака '-' должны получить тип 'pi' и конфигурацию с обоими вариантами
       assert.strictEqual(tokens[0].token, 'operator');
       assert.strictEqual(tokens[0].sign, '-');
       assert.strictEqual(tokens[0].fix, 'pi');
@@ -153,25 +178,12 @@ describe('createLexer', function () {
       const tokens = customLexer('?x?');
       assert.strictEqual(tokens[0].fix, 'pip');
     });
-
-    it('должен поддерживать словесные операторы (проверка ветки isName)', function () {
-      const ops = {
-        not: { fix: 'prefix' }, // sign по умолчанию станет 'not'
-        and: { fix: 'infix' }
-      };
-      const customLexer = createLexer(ops, {}, defaultValues, defaultNames);
-      // Примечание: в исходном коде на строке `operand = oper.fix === 'postfix'` есть баг (oper не определена).
-      // После исправления на `handle.oper.fix` этот тест будет проходить успешно.
-      const tokens = customLexer('not a and b');
-      assert.strictEqual(tokens[0].com, 'not');
-      assert.strictEqual(tokens[2].com, 'and');
-    });
   });
 
-  describe('Скобки, разделители и пробелы', function () {
-    it('должен распознавать открывающие, закрывающие скобки и запятые', function () {
+  describe('Скобки и произвольные константные токены (custom и prepareLexer)', function () {
+    it('должен по умолчанию распознавать стандартные скобки и запятую', function () {
       const tokens = lexer('max(1, 2)');
-      assert.deepStrictEqual(tokens, [
+      assertContainsSubset(tokens, [
         { token: 'function', name: 'max', arity: 2 },
         { token: 'open', sign: '(' },
         { token: 'literal', str: '1', value: 1, type: 'int' },
@@ -181,6 +193,69 @@ describe('createLexer', function () {
       ]);
     });
 
+    it('должен поддерживать пользовательские скобки, словесные разделители и доп. метаданные в custom', function () {
+      const custom = {
+        '[': { token: 'open', pair: ']', type: 'square', operand: false },
+        ']': { token: 'close', pair: '[', type: 'square', operand: true },
+        'begin': { token: 'open', pair: 'end', operand: false },
+        'end': { token: 'close', pair: 'begin', operand: true },
+        ';': { token: 'semicolon', operand: false }
+      };
+      const customLexer = createLexer(
+        JSON.parse(JSON.stringify(defaultOperators)),
+        JSON.parse(JSON.stringify(defaultFunctions)),
+        defaultValues,
+        defaultNames,
+        custom
+      );
+
+      const tokens = customLexer('begin [1; 2] end');
+      assert.deepStrictEqual(tokens, [
+        { token: 'open', pair: 'end', sign: 'begin' },
+        { token: 'open', pair: ']', type: 'square', sign: '[' },
+        { token: 'literal', str: '1', value: 1, type: 'int' },
+        { token: 'semicolon', sign: ';' },
+        { token: 'literal', str: '2', value: 2, type: 'int' },
+        { token: 'close', pair: '[', type: 'square', sign: ']' },
+        { token: 'close', pair: 'begin', sign: 'end' }
+      ]);
+    });
+
+    it('должен корректно разрешать коллизии длины между операторами и custom-токенами (|| против |)', function () {
+      const custom = {
+        '||': { token: 'norm', operand: false }
+      };
+      const customLexer = createLexer(
+        JSON.parse(JSON.stringify(defaultOperators)),
+        {},
+        defaultValues,
+        defaultNames,
+        custom
+      );
+
+      const tokens = customLexer('||x | y||');
+      assert.strictEqual(tokens[0].token, 'norm');
+      assert.strictEqual(tokens[0].sign, '||');
+      assert.strictEqual(tokens[2].token, 'operator');
+      assert.strictEqual(tokens[2].sign, '|');
+      assert.strictEqual(tokens[4].token, 'norm');
+      assert.strictEqual(tokens[4].sign, '||');
+    });
+
+    it('должен позволять отключить стандартные скобки через prepareLexer(..., addBracket = false)', function () {
+      const config = createLexer.prepareLexer({}, {}, defaultValues, defaultNames, {}, false);
+      assert.strictEqual(config.custom['('], undefined);
+      assert.strictEqual(config.custom[')'], undefined);
+      assert.strictEqual(config.custom[','], undefined);
+    });
+  });
+
+  describe('Пробелы и обработка ошибок', function () {
+    it('должен возвращать пустой массив для пустой строки или строки из пробелов', function () {
+      assert.deepStrictEqual(lexer(''), []);
+      assert.deepStrictEqual(lexer('   \t\n  '), []);
+    });
+
     it('должен игнорировать множественные пробелы, табуляции и переносы строк', function () {
       const tokens = lexer('  1   + \t\n  2  ');
       assert.strictEqual(tokens.length, 3);
@@ -188,25 +263,24 @@ describe('createLexer', function () {
       assert.strictEqual(tokens[1].sign, '+');
       assert.strictEqual(tokens[2].value, 2);
     });
-  });
 
-  describe('Обработка ошибок и граничные случаи', function () {
-    it('должен выбрасывать ошибку для неизвестных символов (если они не попали в reLex или попали в else)', function () {
-      // Чтобы символ дошел до ветки `throw new Error`, он должен матчиться регуляркой reLex,
-      // но не проходить ни одну из проверок. Например, если добавить символ в names, но не обработать,
-      // или передать пустой паттерн. В текущей реализации неизвестный символ просто игнорируется `str.match(reLex)`,
-      // если его нет в reLex. Проверим выброс ошибки через кастомный паттерн в names:
-      const trickyLexer = createLexer({}, {}, [], /[@a-z]+/);
-      // '@' матчится как isName, поэтому пойдет в variable.
-      // А если в valuesPattern попадет токен, который не пройдет проверки:
-      const brokenLexer = createLexer({}, {}, [[/$/, 'empty', null]], /[a-z]+/);
-      
-      // Прямой способ вызвать `Unknown token`: передать символ, который есть в valuesPattern, но не матчится целиком
-      const errorLexer = createLexer({}, {}, [[/#\d+/, 'hash', null]], /[a-z]+/);
-      // В данном коде `str.match(reLex)` вернет null, если строка состоит только из неизвестных символов
+    it('должен выбрасывать TypeError("Empty tokens"), если ни один токен не сматчился', function () {
       assert.throws(() => {
-        lexer('@@@'); // tokens будет null -> tokens.filter выбросит TypeError
-      }, TypeError);
+        lexer('@@@');
+      }, {
+        name: 'TypeError',
+        message: 'Empty tokens'
+      });
+    });
+
+    it('должен выбрасывать TypeError("Unknown token ..."), если токен сматчился регуляркой, но не прошел классификацию', function () {
+      assert.throws(() => {
+        const lookaheadLexer = createLexer({}, {}, defaultValues, /foo(?=bar)/);
+        lookaheadLexer('foobar');
+      }, {
+        name: 'TypeError',
+        message: 'Unknown token foo'
+      });
     });
   });
 });

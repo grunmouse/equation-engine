@@ -6,7 +6,9 @@ function shuntingYardWithPipe(tokens){
 	const output = [];
 	stack.top = function(){return this[this.length-1];};
 	
-	for(let token of tokens){
+	for (let i = 0; i < tokens.length; i++){
+		let token = tokens[i];
+
 		if(token.token === "literal"){
 			output.push(token);
 		}

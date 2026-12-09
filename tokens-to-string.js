@@ -17,7 +17,7 @@ function getTokenText(tok) {
 		case 'colon':
 			return tok.sign;
 		default:
-			return '';
+			return tok.sign || '';
 	}
 }
 
