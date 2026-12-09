@@ -1,4 +1,4 @@
-function createMashine(commands, getVariable, valueParsers={}){
+function createMashine(commands, getVariable, valueParsers = {}, getFunction = null){
 	return function(poliz, env){
 		const stack = [];
 		for(let item of poliz){
@@ -24,9 +24,9 @@ function createMashine(commands, getVariable, valueParsers={}){
 				}
 				case 'function':{
 					let arity = item.arity;
-					let args = stack.splice(-arity, arity);
+					let args = arity > 0 ? stack.splice(-arity, arity) : [];
 					let funname = item.name;
-					let fun = commands[funname];
+					let fun = commands[funname] || (getFunction && getFunction(funname, env, item));
 					if(!fun){
 						throw new Error(`Unknown function "${funname}"`);
 					}
@@ -46,7 +46,7 @@ function createMashine(commands, getVariable, valueParsers={}){
 				}
 				case 'operator':{
 					let arity = item.arity;
-					let args = stack.splice(-arity, arity);
+					let args = arity > 0 ? stack.splice(-arity, arity) : [];
 					let funname = item.com;
 					let fun = commands[funname];
 					if(!fun){

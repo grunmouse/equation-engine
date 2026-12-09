@@ -6,9 +6,24 @@ function shuntingYard(tokens){
 	const output = [];
 	stack.top = function(){return this[this.length-1];};
 	
-	for(let token of tokens){
-		if(token.token === "literal" || token.token==="variable"){
+	for (let i = 0; i < tokens.length; i++){
+		let token = tokens[i];
+		
+		if(token.token === "literal"){
 			output.push(token);
+		}
+		else if(token.token==="variable"){
+			const isCall = (i + 1 < tokens.length && tokens[i + 1].token === "open");
+			if(isCall){
+				stack.push({
+					token:"function",
+					name: token.name,
+					arity:-1
+				});
+			}
+			else{
+				output.push(token);
+			}
 		}
 		else if(token.token === "function"){
 			if(token.arity === 0){
@@ -44,7 +59,8 @@ function shuntingYard(tokens){
 			}
 		}
 		else if(token.token === "open"){
-			token.arity = 1;
+			const isEmptyCall = (i + 1 < tokens.length && tokens[i + 1].token === "close");
+			token.arity = isEmptyCall ? 0 : 1;
 			stack.push(token);
 		}
 		else if(token.token === "close"){
