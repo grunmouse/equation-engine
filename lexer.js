@@ -124,28 +124,34 @@ function prepareLexer(operators, functions, values, names, custom ={}, addBracke
 	return config;
 }
 
-function doCreateLexer({lexPattern, valuesPattern, isName, values, operHandle, functions, custom={}}){
-	return function equationLexer(str){
+function doCreateLexer({lexPattern, valuesPattern, isName, values, operHandle, functions, custom={}}, addingSpan=false){
+	return function equationLexer(str, addSpan=addingSpan){
 		
 		if(str.trim().length === 0){
 			return [];
 		}
 		
-		const reLex = new RegExp(lexPattern + '|\\s+', 'g');
+		const tailPattern = '(?:\\s*$|[^\\S\\r\\n]*(?:\\r\\n?|\\n\\r?))+|[^\\S\\r\\n]*';
+		
+		const fullTokenPattern = `(\\s*)(${lexPattern})(${tailPattern})`;
+		
+		//const reLex = new RegExp(lexPattern + '|\\s+', 'g');
+		const reFullToken = new RegExp(fullTokenPattern, 'g');
 		const isValue = new RegExp('^(?:'+ valuesPattern + ')$');
 		
-		let tokens = str.match(reLex);
+		let matches = [...str.matchAll(reFullToken)];
 		
-		if(!tokens){
+		if(!matches || matches.length===0){
 			throw new TypeError(`Empty tokens`);
 		}
 		
-		tokens = tokens.filter(a=>(a.trim().length));
+		//matches = matches.filter(a=>(a[0].trim().length));
 		
+		let tokens = [];
 		let operand = false;
-		for(let i=0; i<tokens.length; ++i){
-			let token = tokens[i];
-			let first = token[0];
+		for(let i=0; i<matches.length; ++i){
+			let token = matches[i][2];
+			//let first = token[0];
 			if(isValue.test(token)){
 				//число
 				let value, type;
@@ -207,6 +213,30 @@ function doCreateLexer({lexPattern, valuesPattern, isName, values, operHandle, f
 				throw new TypeError(`Unknown token ${token}`);
 			}
 				
+			if(addSpan){
+				let [str, rostrum, token, tail] = matches[i];
+				let start = matches[i].index;
+				let tokenStart = start+rostrum.length;
+				let tailStart = tokenStart+token.length;
+				let end = start+str.length;
+				tokens[i].span = {
+					start,
+					end,
+					rostr: {
+						start,
+						end:tokenStart
+					},
+					token: {
+						start:tokenStart,
+						end:tailStart
+					},
+					tail: {
+						start: tailStart,
+						end
+					}
+				}
+				
+			}
 		}
 		
 		return tokens;
@@ -214,9 +244,9 @@ function doCreateLexer({lexPattern, valuesPattern, isName, values, operHandle, f
 }
 
 
-function createLexer(operators, functions, values, names, custom){
-	const config = prepareLexer(operators, functions, values, names, custom);
-	return doCreateLexer(config);
+function createLexer(operators, functions, values, names, custom, addBracket=true, addingSpan=false){
+	const config = prepareLexer(operators, functions, values, names, custom, addBracket);
+	return doCreateLexer(config, addingSpan);
 }
 
 createLexer.prepareLexer = prepareLexer;

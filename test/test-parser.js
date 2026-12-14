@@ -37,6 +37,7 @@ describe('one operation', ()=>{
 	);
 	it('1 + 1', ()=>{
 		let poliz = parser('1 + 1');
+		poliz.forEach(t=>{delete t.index});
 		assert.deepEqual(poliz, [
 			{
 				"str": "1",
@@ -62,6 +63,7 @@ describe('one operation', ()=>{
 	});
 	it('1 + 1 + 1', ()=>{
 		let poliz = parser('1+1+1');
+		poliz.forEach(t=>{delete t.index});
 		polizEqual(poliz,
 			[
 				{str:'1', token:'literal', type:'number'},
@@ -89,6 +91,7 @@ describe('two operator', ()=>{
 	
 	it('2*2+2', ()=>{
 		let poliz = parser('2*2+2');
+		poliz.forEach(t=>{delete t.index});
 		polizEqual(poliz,
 			[
 				{str:'2', token:'literal', type:'number'},
@@ -101,6 +104,7 @@ describe('two operator', ()=>{
 	});
 	it('2+2*2', ()=>{
 		let poliz = parser('2+2*2');
+		poliz.forEach(t=>{delete t.index});
 		polizEqual(poliz,
 			[
 				{str:'2', token:'literal', type:'number'},
@@ -113,6 +117,7 @@ describe('two operator', ()=>{
 	});
 	it('(2+2)*2', ()=>{
 		let poliz = parser('(2+2)*2');
+		poliz.forEach(t=>{delete t.index});
 		polizEqual(poliz,
 			[
 				{str:'2', token:'literal', type:'number'},
@@ -139,6 +144,7 @@ describe('with unar', ()=>{
 	);
 	it('-2', ()=>{
 		let poliz = parser('-2');
+		poliz.forEach(t=>{delete t.index});
 		polizEqual(poliz,
 			[
 				{str:'2', token:'literal', type:'number'},
@@ -148,6 +154,7 @@ describe('with unar', ()=>{
 	});
 	it('-2+2', ()=>{
 		let poliz = parser('-2+2');
+		poliz.forEach(t=>{delete t.index});
 		polizEqual(poliz,
 			[
 				{str:'2', token:'literal', type:'number'},
@@ -159,6 +166,7 @@ describe('with unar', ()=>{
 	});
 	it('2+-2', ()=>{
 		let poliz = parser('2+-2');
+		poliz.forEach(t=>{delete t.index});
 		polizEqual(poliz,
 			[
 				{str:'2', token:'literal', type:'number'},
@@ -170,6 +178,7 @@ describe('with unar', ()=>{
 	});
 	it('-2+-2', ()=>{
 		let poliz = parser('-2+-2');
+		poliz.forEach(t=>{delete t.index});
 		polizEqual(poliz,
 			[
 				{str:'2', token:'literal', type:'number'},
@@ -197,6 +206,7 @@ describe('with variable', ()=>{
 	);
 	it('A+1', ()=>{
 		let poliz = parser('A+1');
+		poliz.forEach(t=>{delete t.index});
 		polizEqual(poliz,
 			[
 				{token:'variable', name:"A"},
@@ -226,6 +236,7 @@ describe('with variable & functions', ()=>{
 	);
 	it('sin(A)+1', ()=>{
 		let poliz = parser('sin(A)+1');
+		poliz.forEach(t=>{delete t.index});
 		polizEqual(poliz,
 			[
 				{token:'variable', name:"A"},
@@ -237,6 +248,7 @@ describe('with variable & functions', ()=>{
 	});
 	it('atan2(sin(A),b)', ()=>{
 		let poliz = parser('atan2(sin(A),b)');
+		poliz.forEach(t=>{delete t.index});
 		polizEqual(poliz,
 			[
 				{token:'variable', name:"A"},
@@ -248,6 +260,7 @@ describe('with variable & functions', ()=>{
 	});
 	it('atan2(Y,X)+max(3,4,5)', ()=>{
 		let poliz = parser('atan2(Y,X)+max(3,4,5)');
+		poliz.forEach(t=>{delete t.index});
 		polizEqual(poliz,
 			[
 				{token:'variable', name:"Y"},
