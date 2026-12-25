@@ -131,8 +131,8 @@ function doCreateLexer({lexPattern, valuesPattern, isName, values, operHandle, f
 			return [];
 		}
 		
-		const tailPattern = '(?:\\s*$|[^\\S\\r\\n]*(?:\\r\\n?|\\n\\r?))+|[^\\S\\r\\n]*';
-		
+		const tailPattern = '(?:\\s*$|[^\\S\\r\\n]*(?:\\r\\n?|\\n\\r?))?';
+
 		const fullTokenPattern = `(\\s*)(${lexPattern})(${tailPattern})`;
 		
 		//const reLex = new RegExp(lexPattern + '|\\s+', 'g');

@@ -303,20 +303,20 @@ describe('createLexer и prepareLexer', function () {
 			const code = 'a + b';
 			const tokens = lexer('a + b', true);
 			assert.deepStrictEqual(tokens[0].span, {
-				start: 0, end: 2,
+				start: 0, end: 1,
 				rostr: { start: 0, end: 0 },
 				token: { start: 0, end: 1 },
-				tail: { start: 1, end: 2 }
+				tail: { start: 1, end: 1 }
 			});
 			assert.deepStrictEqual(tokens[1].span, {
-				start: 2, end: 4,
-				rostr: { start: 2, end: 2 },
+				start: 1, end: 3,
+				rostr: { start: 1, end: 2 },
 				token: { start: 2, end: 3 },
-				tail: { start: 3, end: 4 }
+				tail: { start: 3, end: 3 }
 			});
 			assert.deepStrictEqual(tokens[2].span, {
-				start: 4, end: 5,
-				rostr: { start: 4, end: 4 },
+				start: 3, end: 5,
+				rostr: { start: 3, end: 4 },
 				token: { start: 4, end: 5 },
 				tail: { start: 5, end: 5 }
 			});
@@ -440,18 +440,18 @@ describe('createLexer и prepareLexer', function () {
 		it('все строки между токенами собираются в tail предыдущего токена', function () {
 			const tokens = lexer('x \n \n y', true);
 			assert.deepStrictEqual(tokens[0].span, {
-				start: 0, end: 5,
+				start: 0, end: 3,
 				rostr: { start: 0, end: 0 },
 				token: { start: 0, end: 1 },
-				tail: { start: 1, end: 5 } // ' \n \n' — оба переноса и пробелы перед ними
+				tail: { start: 1, end: 3 } // ' \n' — один перенос и пробелы перед ними
 			});
 		});
 
 		it('пробельное начало строки перед следующим токеном достаётся rostr этого токена', function () {
 			const tokens = lexer('x \n \n y', true);
 			assert.deepStrictEqual(tokens[1].span, {
-				start: 5, end: 7,
-				rostr: { start: 5, end: 6 }, // ' ' — отступ перед y на его строке
+				start: 3, end: 7,
+				rostr: { start: 3, end: 6 }, // пустые строки перед y и отступ перед y на его строке
 				token: { start: 6, end: 7 },
 				tail: { start: 7, end: 7 }
 			});
